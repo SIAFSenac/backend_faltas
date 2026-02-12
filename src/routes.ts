@@ -4,6 +4,7 @@ import instructorRoutes from "./modules/instrutor/instructor.routes";
 import classRoutes from "./modules/turma/class.routes";
 import studentRoutes from "./modules/aluno/student.routes";
 import authRoutes from "./modules/auth/auth.routes";
+import responsibleRoutes from "./modules/responsible/responsible.routes";
 
 
 
@@ -14,5 +15,9 @@ router.use("/instructors", instructorRoutes);
 router.use("/classes", classRoutes);
 router.use("/students", studentRoutes);
 router.use("/auth", authRoutes);
+router.use("/responsibles", responsibleRoutes);
+
+
+
 
 export default router;

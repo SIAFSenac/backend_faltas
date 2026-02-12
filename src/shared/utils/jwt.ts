@@ -1,9 +1,8 @@
 import jwt from "jsonwebtoken";
 
-const SECRET = "super_secret_key"; // depois coloque no .env
-
+const SECRET = process.env.JWT_SECRET
 export function generateToken(payload: object) {
-  return jwt.sign(payload, SECRET, { expiresIn: "1d" });
+  return jwt.sign(payload, SECRET, { expiresIn: "1" });
 }
 
 export function verifyToken(token: string) {

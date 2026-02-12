@@ -3,6 +3,7 @@ import { Class } from "./Class";
 import { Student } from "./Student";
 import { Absence } from "./Abstence";
 import { FollowUp } from "./FollowUp";
+import { Responsible } from "./Responsable";
 
 Instructor.hasMany(Class);
 Class.belongsTo(Instructor);
@@ -19,4 +20,8 @@ Absence.belongsTo(Instructor);
 Student.hasOne(FollowUp);
 FollowUp.belongsTo(Student);
 
-export { Instructor, Class, Student, Absence, FollowUp };
+Student.hasMany(Responsible);
+Responsible.belongsTo(Student);
+
+
+export { Instructor, Class, Student, Absence, FollowUp, Responsible };
