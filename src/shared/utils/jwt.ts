@@ -1,8 +1,12 @@
 import jwt from "jsonwebtoken";
+import * as dotenv from "dotenv";
 
-const SECRET = process.env.JWT_SECRET
+dotenv.config();
+
+const SECRET = process.env.JWT_SECRET as string;
+
 export function generateToken(payload: object) {
-  return jwt.sign(payload, SECRET, { expiresIn: "1" });
+  return jwt.sign(payload, SECRET, { expiresIn: "1d" });
 }
 
 export function verifyToken(token: string) {
