@@ -5,7 +5,7 @@ import { generateToken } from "../../shared/utils/jwt";
 export class AuthService {
 
   async login(email: string, password: string) {
-
+    console.log("Aqui")
     const user = await Instructor.findOne({ where: { email } });
 
     if (!user) {

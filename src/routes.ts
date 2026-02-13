@@ -5,6 +5,8 @@ import classRoutes from "./modules/turma/class.routes";
 import studentRoutes from "./modules/aluno/student.routes";
 import authRoutes from "./modules/auth/auth.routes";
 import responsibleRoutes from "./modules/responsible/responsible.routes";
+import contactAttemptRoutes from "./modules/contactAttempt/contactAttempt.routes";
+
 
 
 
@@ -16,6 +18,7 @@ router.use("/classes", classRoutes);
 router.use("/students", studentRoutes);
 router.use("/auth", authRoutes);
 router.use("/responsibles", responsibleRoutes);
+router.use("/contact-attempts", contactAttemptRoutes);
 
 
 

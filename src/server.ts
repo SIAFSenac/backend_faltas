@@ -2,7 +2,7 @@ import app from "./app";
 import { sequelize } from "./config/database";
 import "./models";
 
-const PORT = 3000;
+const PORT = 4000;
 
 async function startServer() {
   try {
