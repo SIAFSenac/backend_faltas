@@ -3,7 +3,7 @@ import { sequelize } from "../config/database";
 
 interface AbsenceAttributes {
   id: number;
-  date: Date;
+  date: string;
   reason?: string;
   studentId: number;
   instructorId: number;
@@ -17,7 +17,7 @@ export class Absence
   implements AbsenceAttributes
 {
   public id!: number;
-  public date!: Date;
+  public date!: string;
   public reason?: string;
   public studentId!: number;
   public instructorId!: number;

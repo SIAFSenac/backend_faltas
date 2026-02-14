@@ -9,7 +9,7 @@ async function startServer() {
     await sequelize.authenticate();
     console.log("✅ Database connected");
 
-    await sequelize.sync(); 
+    await sequelize.sync({ alter: true}); 
     console.log("✅ Tables synchronized");
 
     app.listen(PORT, () => {

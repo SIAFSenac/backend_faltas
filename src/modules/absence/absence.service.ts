@@ -5,12 +5,24 @@ export class AbsenceService {
   async registerAbsence(data: {
     studentId: number;
     instructorId: number;
-    date: Date;
+    date: string; // DATEONLY
     reason?: string;
   }) {
 
-    const absenceDate = new Date(data.date);
+    const absenceDate = data.date;
 
+    const student = await Student.findByPk(data.studentId);
+
+    if (!student) {
+      throw new Error("Aluno não encontrado.");
+    }
+
+    // 🔒 Bloqueia aluno evadido
+    if (student.status === "EVASION") {
+      throw new Error("Aluno com evasão confirmada. Não é possível lançar faltas.");
+    }
+
+    // 🔒 Verifica duplicidade
     const existing = await Absence.findOne({
       where: {
         studentId: data.studentId,
@@ -31,31 +43,43 @@ export class AbsenceService {
       where: { studentId: data.studentId }
     });
 
-    const student = await Student.findByPk(data.studentId);
+    // 🔴 Ativa monitoramento sempre que atingir 5 faltas
+    if (totalAbsences >= 5) {
 
-    if (!student) {
-      throw new Error("Aluno não encontrado.");
-    }
-
-    // 🔴 Ativa risco na 5ª falta
-    if (totalAbsences >= 5 && !student.riskFlag) {
-
-      await student.update({ riskFlag: true });
-
-      const followUpExists = await FollowUp.findOne({
-        where: { studentId: student.id }
-      });
-
-      if (!followUpExists) {
-        await FollowUp.create({
-          studentId: student.id,
-          status: "NEW"
+      if (student.status !== "MONITORING") {
+        await student.update({
+          riskFlag: true,
+          status: "MONITORING"
         });
       }
+
+      // Verifica se já existe acompanhamento ativo
+console.log("Total faltas:", totalAbsences);
+console.log("Student status:", student.status);
+
+const followUpExists = await FollowUp.findOne({
+  where: {
+    studentId: student.id,
+    status: "IN_PROGRESS"
+  }
+});
+
+console.log("FollowUp IN_PROGRESS encontrado:", followUpExists);
+
+
+      if (!followUpExists) {
+        console.log("CRIANDO NOVO FOLLOWUP");
+
+      const newFollowUp =  await FollowUp.create({
+          studentId: student.id
+        });
+        console.log("NOVO FOLLOWUP CRIADO:", newFollowUp.id);
+      }
+
     }
 
     return {
-      message: "Falta registrada com sucesso",
+      message: "Falta registrada com sucesso.",
       totalAbsences
     };
   }
@@ -69,38 +93,32 @@ export class AbsenceService {
   }
 
   // ✏️ Atualizar falta
-async update(id: number, data: any) {
+  async update(id: number, data: any) {
 
-  const absence = await Absence.findByPk(id);
+    const absence = await Absence.findByPk(id);
 
-  if (!absence) {
-    throw new Error("Falta não encontrada.");
-  }
-
-  // 🔒 Verificar duplicidade de data
-  if (data.date) {
-
-    const newDate = new Date(data.date);
-
-    const existing = await Absence.findOne({
-      where: {
-        studentId: absence.studentId,
-        date: newDate
-      }
-    });
-
-    if (existing && existing.id !== absence.id) {
-      throw new Error("Já existe uma falta registrada nesta data.");
+    if (!absence) {
+      throw new Error("Falta não encontrada.");
     }
 
-    data.date = newDate;
+    if (data.date) {
+
+      const existing = await Absence.findOne({
+        where: {
+          studentId: absence.studentId,
+          date: data.date
+        }
+      });
+
+      if (existing && existing.id !== absence.id) {
+        throw new Error("Já existe uma falta registrada nesta data.");
+      }
+    }
+
+    await absence.update(data);
+
+    return absence;
   }
-
-  await absence.update(data);
-
-  return absence;
-}
-
 
   // 🗑 Excluir falta
   async delete(id: number) {
@@ -115,17 +133,38 @@ async update(id: number, data: any) {
 
     await absence.destroy();
 
-    // 🔄 Recalcular risco após exclusão
     const totalAbsences = await Absence.count({
       where: { studentId }
     });
 
     const student = await Student.findByPk(studentId);
 
-    if (student && totalAbsences < 5 && student.riskFlag) {
-      await student.update({ riskFlag: false });
+    if (student) {
+
+      // 🔄 Se cair abaixo de 5 faltas, encerra monitoramento
+      if (totalAbsences < 5 && student.status === "MONITORING") {
+
+        await student.update({
+          riskFlag: false,
+          status: "ACTIVE"
+        });
+
+        const followUp = await FollowUp.findOne({
+          where: {
+            studentId,
+            status: "IN_PROGRESS"
+          }
+        });
+
+        if (followUp) {
+          await followUp.update({
+            status: "RESOLVED",
+            closedAt: new Date()
+          });
+        }
+      }
     }
 
-    return { message: "Falta removida com sucesso" };
+    return { message: "Falta removida com sucesso." };
   }
 }

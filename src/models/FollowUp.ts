@@ -1,17 +1,27 @@
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/database";
 
+export type FollowUpStep =
+  | "STEP_1_STUDENT_WPP"
+  | "STEP_2_RESPONSIBLE_WPP"
+  | "STEP_3_SCHOOL_CONTACT"
+  | "STEP_4_HOME_VISIT";
+
+export type FollowUpStatus =
+  | "IN_PROGRESS"
+  | "RESOLVED"
+  | "EVASION_CONFIRMED";
+
 interface FollowUpAttributes {
   id: number;
   studentId: number;
-  status: "NEW" | "CONTACTED" | "NO_RESPONSE" | "FOLLOW_UP" | "DROPOUT" | "RESOLVED";
-  flaggedAt: Date;
-  lastActionAt?: Date;
-  notes?: string;
+  currentStep: FollowUpStep;
+  status: FollowUpStatus;
+  closedAt?: Date;
 }
 
 interface FollowUpCreationAttributes
-  extends Optional<FollowUpAttributes, "id" | "flaggedAt"> {}
+  extends Optional<FollowUpAttributes, "id" | "currentStep" | "status" | "closedAt"> {}
 
 export class FollowUp
   extends Model<FollowUpAttributes, FollowUpCreationAttributes>
@@ -19,10 +29,9 @@ export class FollowUp
 {
   public id!: number;
   public studentId!: number;
-  public status!: "NEW" | "CONTACTED" | "NO_RESPONSE" | "FOLLOW_UP" | "DROPOUT" | "RESOLVED";
-  public flaggedAt!: Date;
-  public lastActionAt?: Date;
-  public notes?: string;
+  public currentStep!: FollowUpStep;
+  public status!: FollowUpStatus;
+  public closedAt?: Date;
 }
 
 FollowUp.init(
@@ -35,35 +44,31 @@ FollowUp.init(
     studentId: {
       type: DataTypes.INTEGER,
       allowNull: false,
-      unique: true,
+    },
+    currentStep: {
+      type: DataTypes.ENUM(
+        "STEP_1_STUDENT_WPP",
+        "STEP_2_RESPONSIBLE_WPP",
+        "STEP_3_SCHOOL_CONTACT",
+        "STEP_4_HOME_VISIT"
+      ),
+      defaultValue: "STEP_1_STUDENT_WPP",
     },
     status: {
       type: DataTypes.ENUM(
-        "NEW",
-        "CONTACTED",
-        "NO_RESPONSE",
-        "FOLLOW_UP",
-        "DROPOUT",
-        "RESOLVED"
+        "IN_PROGRESS",
+        "RESOLVED",
+        "EVASION_CONFIRMED"
       ),
-      defaultValue: "NEW",
+      defaultValue: "IN_PROGRESS",
     },
-    flaggedAt: {
+    closedAt: {
       type: DataTypes.DATE,
-      defaultValue: DataTypes.NOW,
-    },
-    lastActionAt: {
-      type: DataTypes.DATE,
-      allowNull: true,
-    },
-    notes: {
-      type: DataTypes.TEXT,
       allowNull: true,
     },
   },
   {
     sequelize,
     modelName: "followUp",
-    timestamps: true,
   }
 );

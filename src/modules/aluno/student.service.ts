@@ -1,4 +1,5 @@
 import { Student, Class } from "../../models";
+import { Op } from "sequelize";
 
 export class StudentService {
 
@@ -20,6 +21,24 @@ export class StudentService {
 
   async list() {
     return Student.findAll({
+      where: {
+        status: {
+          [Op.ne]: "EVASION"
+        }
+      },
+      include: [Class]
+    });
+  }
+
+  // 🔥 Melhor ainda: listar por turma (ideal para instrutor)
+  async listByClass(classId: number) {
+    return Student.findAll({
+      where: {
+        classId,
+        status: {
+          [Op.ne]: "EVASION"
+        }
+      },
       include: [Class]
     });
   }
