@@ -52,4 +52,42 @@ export class FollowUpController {
       return res.status(400).json({ error: err.message });
     }
   }
+
+
+  async summary(req: Request, res: Response) {
+    const result = await service.getSummary();
+    return res.json(result);
+  }
+
+  async listByStep(req: Request, res: Response) {
+
+    const { step, page = 1, limit = 20 } = req.query;
+
+    if (!step) {
+      return res.status(400).json({ error: "Step é obrigatório." });
+    }
+
+    const result = await service.listByStep(
+      String(step),
+      Number(page),
+      Number(limit)
+    );
+
+    return res.json(result);
+  }
+
+  async getHistory(req: Request, res: Response) {
+  try {
+    const { id } = req.params;
+
+    const result = await service.getHistory(Number(id));
+
+    return res.json(result);
+
+  } catch (error: any) {
+    return res.status(400).json({ error: error.message });
+  }
+}
+
+
 }

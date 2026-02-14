@@ -1,5 +1,6 @@
-import { FollowUp, Student } from "../../models";
+import { FollowUp, Student , Class } from "../../models";
 import { FollowUpHistory } from "../../models/FollowUpHistory"
+import { Op } from "sequelize";
 
 
 export class FollowUpService {
@@ -22,9 +23,6 @@ async listMonitoring() {
     ]
   });
 }
-
-
-
 
   // 📞 Registrar tentativa de contato
   async registerAttempt(data: {
@@ -127,4 +125,80 @@ async listMonitoring() {
 
     return { message: "Evasão confirmada." };
   }
+
+
+  async listByStep(step: string, page = 1, limit = 20) {
+
+    const offset = (page - 1) * limit;
+
+    const result = await FollowUp.findAndCountAll({
+      where: {
+        status: "IN_PROGRESS",
+        currentStep: step
+      },
+      include: [
+        {
+          model: Student,
+          as: "student",
+          include: [
+            {
+              model: Class
+            }
+          ]
+        }
+      ],
+      limit,
+      offset,
+      order: [["updatedAt", "DESC"]]
+    });
+
+    return {
+      total: result.count,
+      page,
+      totalPages: Math.ceil(result.count / limit),
+      data: result.rows
+    };
+  }
+
+  async getSummary() {
+
+    const total = await FollowUp.count({
+      where: { status: "IN_PROGRESS" }
+    });
+
+    const steps = [
+      "STEP_1_STUDENT_WPP",
+      "STEP_2_RESPONSIBLE_WPP",
+      "STEP_3_SCHOOL_CONTACT",
+      "STEP_4_HOME_VISIT"
+    ];
+
+    const stepCounts: any = {};
+
+    for (const step of steps) {
+      stepCounts[step] = await FollowUp.count({
+        where: {
+          status: "IN_PROGRESS",
+          currentStep: step
+        }
+      });
+    }
+
+    return {
+      total,
+      steps: stepCounts
+    };
+  }
+
+async getHistory(followUpId: number) {
+
+  const history = await FollowUpHistory.findAll({
+    where: { followUpId },
+    order: [["createdAt", "DESC"]]
+  });
+
+  return history;
+}
+
+
 }

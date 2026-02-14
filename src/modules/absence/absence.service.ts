@@ -1,4 +1,6 @@
 import { Absence, Student, FollowUp } from "../../models";
+import { Op } from "sequelize";
+
 
 export class AbsenceService {
 
@@ -39,11 +41,32 @@ export class AbsenceService {
       date: absenceDate
     });
 
-    const totalAbsences = await Absence.count({
-      where: { studentId: data.studentId }
+    // 🔎 Busca último acompanhamento resolvido
+    const lastResolvedFollowUp = await FollowUp.findOne({
+      where: {
+        studentId: student.id,
+        status: "RESOLVED"
+      },
+      order: [["closedAt", "DESC"]]
     });
 
-    // 🔴 Ativa monitoramento sempre que atingir 5 faltas
+    // 🎯 Monta filtro dinâmico
+    const absenceFilter: any = {
+      studentId: student.id
+    };
+
+    if (lastResolvedFollowUp?.closedAt) {
+      absenceFilter.date = {
+        [Op.gt]: lastResolvedFollowUp.closedAt
+      };
+    }
+
+    // 🔢 Conta faltas após último ciclo
+    const totalAbsences = await Absence.count({
+      where: absenceFilter
+    });
+
+    // 🔴 Ativa monitoramento ao atingir 5 faltas no ciclo atual
     if (totalAbsences >= 5) {
 
       if (student.status !== "MONITORING") {
@@ -53,29 +76,18 @@ export class AbsenceService {
         });
       }
 
-      // Verifica se já existe acompanhamento ativo
-console.log("Total faltas:", totalAbsences);
-console.log("Student status:", student.status);
-
-const followUpExists = await FollowUp.findOne({
-  where: {
-    studentId: student.id,
-    status: "IN_PROGRESS"
-  }
-});
-
-console.log("FollowUp IN_PROGRESS encontrado:", followUpExists);
-
+      const followUpExists = await FollowUp.findOne({
+        where: {
+          studentId: student.id,
+          status: "IN_PROGRESS"
+        }
+      });
 
       if (!followUpExists) {
-        console.log("CRIANDO NOVO FOLLOWUP");
-
-      const newFollowUp =  await FollowUp.create({
+        await FollowUp.create({
           studentId: student.id
         });
-        console.log("NOVO FOLLOWUP CRIADO:", newFollowUp.id);
       }
-
     }
 
     return {
@@ -167,4 +179,7 @@ console.log("FollowUp IN_PROGRESS encontrado:", followUpExists);
 
     return { message: "Falta removida com sucesso." };
   }
+
+
+  
 }
