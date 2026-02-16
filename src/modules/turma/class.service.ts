@@ -22,4 +22,6 @@ export class ClassService {
       include: [Instructor]
     });
   }
+
+  
 }

@@ -8,7 +8,6 @@ import responsibleRoutes from "./modules/responsible/responsible.routes";
 import contactAttemptRoutes from "./modules/contactAttempt/contactAttempt.routes";
 import followUpRoutes from "./modules/followUp/followUp.routes";
 import dashboardRoutes from "./modules/dashboard/dashboard.routes";
-import adminRoutes from "./modules/admin/admin.routes";
 
 
 
@@ -16,7 +15,6 @@ import adminRoutes from "./modules/admin/admin.routes";
 
 const router = Router();
 
-router.use("/admin", adminRoutes);
 router.use("/absences", absenceRoutes);
 router.use("/instructors", instructorRoutes);
 router.use("/classes", classRoutes);

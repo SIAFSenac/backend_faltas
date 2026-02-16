@@ -1,14 +1,15 @@
-import { Request, Response, NextFunction } from "express";
+import { Response, NextFunction } from "express";
+import { AuthRequest } from "./auth.middleware";
 
-export function authorizeRole(allowedRoles: string[]) {
-  return (req: any, res: Response, next: NextFunction) => {
+export function roleMiddleware(role: "INSTRUCTOR" | "COORDINATION") {
+  return (req: AuthRequest, res: Response, next: NextFunction) => {
 
-    const userRole = req.user?.role;
+    if (!req.user) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
 
-    if (!userRole || !allowedRoles.includes(userRole)) {
-      return res.status(403).json({
-        error: "Acesso não autorizado."
-      });
+    if (req.user.role !== role) {
+      return res.status(403).json({ error: "Forbidden" });
     }
 
     next();
