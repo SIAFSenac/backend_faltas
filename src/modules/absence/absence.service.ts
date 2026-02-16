@@ -4,97 +4,148 @@ import { Op } from "sequelize";
 
 export class AbsenceService {
 
-  async registerAbsence(data: {
-    studentId: number;
-    instructorId: number;
-    date: string; // DATEONLY
-    reason?: string;
-  }) {
 
-    const absenceDate = data.date;
+  private getWeekNumber(date: Date): number {
 
-    const student = await Student.findByPk(data.studentId);
+  const firstDayOfYear = new Date(date.getFullYear(), 0, 1);
+  const pastDaysOfYear =
+    (date.getTime() - firstDayOfYear.getTime()) / 86400000;
 
-    if (!student) {
-      throw new Error("Aluno não encontrado.");
-    }
+  return Math.ceil(
+    (pastDaysOfYear + firstDayOfYear.getDay() + 1) / 7
+  );
+}
 
-    // 🔒 Bloqueia aluno evadido
-    if (student.status === "EVASION") {
-      throw new Error("Aluno com evasão confirmada. Não é possível lançar faltas.");
-    }
 
-    // 🔒 Verifica duplicidade
-    const existing = await Absence.findOne({
-      where: {
-        studentId: data.studentId,
-        date: absenceDate
-      }
-    });
+async registerAbsence(data: {
+  studentId: number;
+  instructorId: number;
+  date: string; // DATEONLY
+  reason?: string;
+}) {
 
-    if (existing) {
-      throw new Error("Este aluno já possui uma falta registrada nesta data.");
-    }
+  const absenceDate = data.date;
 
-    await Absence.create({
-      ...data,
+  const student = await Student.findByPk(data.studentId);
+
+  if (!student) {
+    throw new Error("Aluno não encontrado.");
+  }
+
+  // 🔒 Bloqueia aluno evadido
+  if (student.status === "EVASION") {
+    throw new Error("Aluno com evasão confirmada. Não é possível lançar faltas.");
+  }
+
+  // 🔒 Verifica duplicidade
+  const existing = await Absence.findOne({
+    where: {
+      studentId: data.studentId,
       date: absenceDate
-    });
-
-    // 🔎 Busca último acompanhamento resolvido
-    const lastResolvedFollowUp = await FollowUp.findOne({
-      where: {
-        studentId: student.id,
-        status: "RESOLVED"
-      },
-      order: [["closedAt", "DESC"]]
-    });
-
-    // 🎯 Monta filtro dinâmico
-    const absenceFilter: any = {
-      studentId: student.id
-    };
-
-    if (lastResolvedFollowUp?.closedAt) {
-      absenceFilter.date = {
-        [Op.gt]: lastResolvedFollowUp.closedAt
-      };
     }
+  });
 
-    // 🔢 Conta faltas após último ciclo
-    const totalAbsences = await Absence.count({
-      where: absenceFilter
-    });
+  if (existing) {
+    throw new Error("Este aluno já possui uma falta registrada nesta data.");
+  }
 
-    // 🔴 Ativa monitoramento ao atingir 5 faltas no ciclo atual
-    if (totalAbsences >= 5) {
+  await Absence.create({
+    ...data,
+    date: absenceDate
+  });
 
-      if (student.status !== "MONITORING") {
-        await student.update({
-          riskFlag: true,
-          status: "MONITORING"
-        });
-      }
+  console.log("Falta criada:", absenceDate);
 
-      const followUpExists = await FollowUp.findOne({
-        where: {
-          studentId: student.id,
-          status: "IN_PROGRESS"
-        }
-      });
+  // 🔎 Busca último acompanhamento resolvido
+  const lastResolvedFollowUp = await FollowUp.findOne({
+    where: {
+      studentId: student.id,
+      status: "RESOLVED"
+    },
+    order: [["closedAt", "DESC"]]
+  });
 
-      if (!followUpExists) {
-        await FollowUp.create({
-          studentId: student.id
-        });
-      }
-    }
+  console.log("Último RESOLVED:", lastResolvedFollowUp?.closedAt);
 
-    return {
-      message: "Falta registrada com sucesso.",
-      totalAbsences
+  // 🎯 Monta filtro dinâmico
+  const absenceFilter: any = {
+    studentId: student.id
+  };
+
+  if (lastResolvedFollowUp?.closedAt) {
+    absenceFilter.date = {
+      [Op.gt]: lastResolvedFollowUp.closedAt
     };
   }
+
+  // 🔎 Busca faltas do ciclo atual
+  const absences = await Absence.findAll({
+    where: absenceFilter,
+    order: [["date", "ASC"]]
+  });
+
+  console.log("Faltas consideradas no ciclo:", absences.map(a => a.date));
+
+  // 📅 Agrupar por semana
+  const weekMap: Record<string, number> = {};
+
+  for (const absence of absences) {
+
+    const dateObj = new Date(absence.date);
+
+    const year = dateObj.getFullYear();
+    const week = this.getWeekNumber(dateObj);
+
+    const key = `${year}-${week}`;
+
+    weekMap[key] = (weekMap[key] || 0) + 1;
+  }
+
+  console.log("WeekMap:", weekMap);
+
+  // 🔴 Verifica se alguma semana tem 2 ou mais faltas
+  const hasRisk = Object.values(weekMap).some(count => count >= 2);
+
+  console.log("Entrar em risco?", hasRisk);
+
+  if (hasRisk) {
+
+    if (student.status !== "MONITORING") {
+
+      console.log("Atualizando aluno para MONITORING");
+
+      await student.update({
+        riskFlag: true,
+        status: "MONITORING"
+      });
+    }
+
+    const followUpExists = await FollowUp.findOne({
+      where: {
+        studentId: student.id,
+        status: "IN_PROGRESS"
+      }
+    });
+
+    console.log("FollowUp IN_PROGRESS encontrado:", followUpExists?.id);
+
+    if (!followUpExists) {
+
+      console.log("Criando novo FollowUp");
+
+      await FollowUp.create({
+        studentId: student.id
+      });
+    }
+  }
+
+  return {
+    message: "Falta registrada com sucesso.",
+    weeks: weekMap
+  };
+}
+
+
 
   // 📄 Listar faltas por aluno
   async listByStudent(studentId: number) {

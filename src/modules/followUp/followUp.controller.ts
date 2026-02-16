@@ -90,4 +90,19 @@ export class FollowUpController {
 }
 
 
+async regress(req: Request, res: Response) {
+  try {
+    const { id } = req.params;
+
+    const result = await service.regress(Number(id));
+
+    return res.json(result);
+
+  } catch (error: any) {
+    return res.status(400).json({ error: error.message });
+  }
+}
+
+
+
 }

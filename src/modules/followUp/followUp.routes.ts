@@ -18,6 +18,8 @@ router.put("/advance/:id", controller.advance);
 router.put("/resolve/:id", controller.resolve);
 router.put("/confirm/:id", controller.confirm);
 router.get("/:id/history", controller.getHistory);
+router.put("/regress/:id", controller.regress);
+
 
 
 export default router;

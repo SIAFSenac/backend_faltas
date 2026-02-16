@@ -1,28 +1,58 @@
 import { FollowUp, Student , Class } from "../../models";
 import { FollowUpHistory } from "../../models/FollowUpHistory"
 import { Op } from "sequelize";
+import { FollowUpStep } from "../../models/FollowUp";
+
+
 
 
 export class FollowUpService {
 
   // 📄 Listar alunos em acompanhamento
 async listMonitoring() {
+
   return FollowUp.findAll({
-    where: { status: "IN_PROGRESS" },
+
+    where: {
+      status: "IN_PROGRESS"
+    },
+
     include: [
+
       {
         model: Student,
         include: [
-          { association: "absences" },
-          { association: "class" }
+
+          {
+            association: "class",
+            attributes: ["id", "name"]
+          },
+
+          {
+            association: "absences",
+            attributes: ["id", "date", "reason"],
+            limit: 5,
+            separate: true,
+            order: [["date", "DESC"]]
+          }
+
         ]
       },
+
       {
-        association: "history"
+        association: "history",
+        separate: true,
+        order: [["createdAt", "DESC"]]
       }
-    ]
+
+    ],
+
+    order: [["createdAt", "DESC"]]
+
   });
+
 }
+
 
   // 📞 Registrar tentativa de contato
   async registerAttempt(data: {
@@ -127,38 +157,62 @@ async listMonitoring() {
   }
 
 
-  async listByStep(step: string, page = 1, limit = 20) {
+async listByStep(step: string, page = 1, limit = 20) {
 
-    const offset = (page - 1) * limit;
+  const offset = (page - 1) * limit;
 
-    const result = await FollowUp.findAndCountAll({
-      where: {
-        status: "IN_PROGRESS",
-        currentStep: step
+  const result = await FollowUp.findAndCountAll({
+    where: {
+      status: "IN_PROGRESS",
+      currentStep: step
+    },
+    include: [
+      {
+        model: Student,
+        as: "student",
+        include: [
+
+          {
+            association: "class",
+            attributes: ["id", "name"]
+          },
+
+          {
+            association: "absences",
+            attributes: ["id", "date", "reason"],
+            limit: 5,
+            separate: true,
+            order: [["date", "DESC"]]
+          },
+
+          {
+            association: "responsibles",
+            attributes: ["id", "name", "phone"]
+          }
+
+        ]
       },
-      include: [
-        {
-          model: Student,
-          as: "student",
-          include: [
-            {
-              model: Class
-            }
-          ]
-        }
-      ],
-      limit,
-      offset,
-      order: [["updatedAt", "DESC"]]
-    });
 
-    return {
-      total: result.count,
-      page,
-      totalPages: Math.ceil(result.count / limit),
-      data: result.rows
-    };
-  }
+      {
+        association: "history",
+        separate: true,
+        order: [["createdAt", "DESC"]]
+      }
+
+    ],
+    limit,
+    offset,
+    order: [["updatedAt", "DESC"]]
+  });
+
+  return {
+    total: result.count,
+    page,
+    totalPages: Math.ceil(result.count / limit),
+    data: result.rows
+  };
+}
+
 
   async getSummary() {
 
@@ -188,7 +242,7 @@ async listMonitoring() {
       total,
       steps: stepCounts
     };
-  }
+}
 
 async getHistory(followUpId: number) {
 
@@ -199,6 +253,48 @@ async getHistory(followUpId: number) {
 
   return history;
 }
+
+
+async regress(id: number) {
+
+  const followUp = await FollowUp.findByPk(id);
+
+  if (!followUp) {
+    throw new Error("FollowUp não encontrado.");
+  }
+
+  if (followUp.status !== "IN_PROGRESS") {
+    throw new Error("Só é possível retornar etapas em casos ativos.");
+  }
+
+  const steps: FollowUpStep[] = [
+  "STEP_1_STUDENT_WPP",
+  "STEP_2_RESPONSIBLE_WPP",
+  "STEP_3_SCHOOL_CONTACT",
+  "STEP_4_HOME_VISIT"
+];
+
+
+  const currentIndex = steps.indexOf(followUp.currentStep);
+
+  // 🔴 Já está na primeira etapa
+  if (currentIndex <= 0) {
+    throw new Error("Já está na primeira etapa.");
+  }
+
+  const previousStep = steps[currentIndex - 1];
+
+  await followUp.update({
+    currentStep: previousStep
+  });
+
+  return {
+    message: "Etapa retornada com sucesso.",
+    newStep: previousStep
+  };
+}
+
+
 
 
 }

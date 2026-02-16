@@ -44,7 +44,7 @@ Instructor.init(
       allowNull: false,
     },
     role: {
-      type: DataTypes.ENUM("INSTRUCTOR", "COORDINATION"),
+      type: DataTypes.ENUM("INSTRUCTOR", "COORDINATION","SUPER_ADMIN"),
       allowNull: false,
     },
   },
