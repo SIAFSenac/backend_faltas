@@ -18,7 +18,7 @@ export class ResponsibleService {
       throw new Error("Student not found.");
     }
 
-    // 🔹 Se for contato principal, garantir que não exista outro
+    // 🔹 Se for contato principal, remove flag dos outros
     if (data.primaryContact) {
       await Responsible.update(
         { primaryContact: false },
@@ -29,11 +29,26 @@ export class ResponsibleService {
     return Responsible.create(data);
   }
 
+  // 🔥 Agora list traz o aluno vinculado (melhora admin)
   async list() {
-    return Responsible.findAll();
+    return Responsible.findAll({
+      include: [
+        {
+          model: Student,
+          attributes: ["id", "name"]
+        }
+      ]
+    });
   }
 
   async listByStudent(studentId: number) {
+
+    const student = await Student.findByPk(studentId);
+
+    if (!student) {
+      throw new Error("Student not found.");
+    }
+
     return Responsible.findAll({
       where: { studentId }
     });
@@ -47,7 +62,7 @@ export class ResponsibleService {
       throw new Error("Responsible not found.");
     }
 
-    // 🔹 Se for definir como principal, remover dos outros
+    // 🔹 Se estiver marcando como principal, remove dos outros
     if (data.primaryContact) {
       await Responsible.update(
         { primaryContact: false },
@@ -68,7 +83,21 @@ export class ResponsibleService {
       throw new Error("Responsible not found.");
     }
 
+    const wasPrimary = responsible.primaryContact;
+    const studentId = responsible.studentId;
+
     await responsible.destroy();
+
+    // 🔹 Se apagou o contato principal, define outro automaticamente
+    if (wasPrimary) {
+      const nextResponsible = await Responsible.findOne({
+        where: { studentId }
+      });
+
+      if (nextResponsible) {
+        await nextResponsible.update({ primaryContact: true });
+      }
+    }
 
     return { message: "Responsible deleted successfully" };
   }

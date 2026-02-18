@@ -103,6 +103,20 @@ async regress(req: Request, res: Response) {
   }
 }
 
+async listByStudent(req: Request, res: Response) {
+  try {
+    const { studentId } = req.params;
+
+    const result = await service.listByStudent(Number(studentId));
+
+    return res.json(result);
+
+  } catch (error: any) {
+    return res.status(400).json({ error: error.message });
+  }
+}
+
+
 
 
 }

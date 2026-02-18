@@ -1,58 +1,45 @@
-import { FollowUp, Student , Class } from "../../models";
-import { FollowUpHistory } from "../../models/FollowUpHistory"
+import { FollowUp, Student, Class } from "../../models";
+import { FollowUpHistory } from "../../models/FollowUpHistory";
 import { Op } from "sequelize";
 import { FollowUpStep } from "../../models/FollowUp";
 
-
-
-
 export class FollowUpService {
-
   // 📄 Listar alunos em acompanhamento
-async listMonitoring() {
-
-  return FollowUp.findAll({
-
-    where: {
-      status: "IN_PROGRESS"
-    },
-
-    include: [
-
-      {
-        model: Student,
-        include: [
-
-          {
-            association: "class",
-            attributes: ["id", "name"]
-          },
-
-          {
-            association: "absences",
-            attributes: ["id", "date", "reason"],
-            limit: 5,
-            separate: true,
-            order: [["date", "DESC"]]
-          }
-
-        ]
+  async listMonitoring() {
+    return FollowUp.findAll({
+      where: {
+        status: "IN_PROGRESS",
       },
 
-      {
-        association: "history",
-        separate: true,
-        order: [["createdAt", "DESC"]]
-      }
+      include: [
+        {
+          model: Student,
+          include: [
+            {
+              association: "class",
+              attributes: ["id", "name"],
+            },
 
-    ],
+            {
+              association: "absences",
+              attributes: ["id", "date", "reason"],
+              limit: 5,
+              separate: true,
+              order: [["date", "DESC"]],
+            },
+          ],
+        },
 
-    order: [["createdAt", "DESC"]]
+        {
+          association: "history",
+          separate: true,
+          order: [["createdAt", "DESC"]],
+        },
+      ],
 
-  });
-
-}
-
+      order: [["createdAt", "DESC"]],
+    });
+  }
 
   // 📞 Registrar tentativa de contato
   async registerAttempt(data: {
@@ -60,7 +47,6 @@ async listMonitoring() {
     notes?: string;
     success: boolean;
   }) {
-
     const followUp = await FollowUp.findByPk(data.followUpId);
 
     if (!followUp) {
@@ -71,7 +57,7 @@ async listMonitoring() {
       followUpId: followUp.id,
       step: followUp.currentStep,
       notes: data.notes,
-      success: data.success
+      success: data.success,
     });
 
     return { message: "Tentativa registrada com sucesso." };
@@ -79,7 +65,6 @@ async listMonitoring() {
 
   // ⏭ Avançar etapa
   async advanceStep(followUpId: number) {
-
     const followUp = await FollowUp.findByPk(followUpId);
 
     if (!followUp) {
@@ -90,7 +75,7 @@ async listMonitoring() {
       "STEP_1_STUDENT_WPP",
       "STEP_2_RESPONSIBLE_WPP",
       "STEP_3_SCHOOL_CONTACT",
-      "STEP_4_HOME_VISIT"
+      "STEP_4_HOME_VISIT",
     ];
 
     const currentIndex = steps.indexOf(followUp.currentStep);
@@ -107,7 +92,6 @@ async listMonitoring() {
 
   // ✅ Resolver caso (aluno voltou)
   async resolveCase(followUpId: number) {
-
     const followUp = await FollowUp.findByPk(followUpId);
 
     if (!followUp) {
@@ -116,7 +100,7 @@ async listMonitoring() {
 
     await followUp.update({
       status: "RESOLVED",
-      closedAt: new Date()
+      closedAt: new Date(),
     });
 
     const student = await Student.findByPk(followUp.studentId);
@@ -124,7 +108,7 @@ async listMonitoring() {
     if (student) {
       await student.update({
         riskFlag: false,
-        status: "ACTIVE"
+        status: "ACTIVE",
       });
     }
 
@@ -133,7 +117,6 @@ async listMonitoring() {
 
   // 🚨 Confirmar evasão
   async confirmEvasion(followUpId: number) {
-
     const followUp = await FollowUp.findByPk(followUpId);
 
     if (!followUp) {
@@ -142,89 +125,82 @@ async listMonitoring() {
 
     await followUp.update({
       status: "EVASION_CONFIRMED",
-      closedAt: new Date()
+      closedAt: new Date(),
     });
 
     const student = await Student.findByPk(followUp.studentId);
 
     if (student) {
       await student.update({
-        status: "EVASION"
+        status: "EVASION",
       });
     }
 
     return { message: "Evasão confirmada." };
   }
 
+  async listByStep(step: string, page = 1, limit = 20) {
+    const offset = (page - 1) * limit;
 
-async listByStep(step: string, page = 1, limit = 20) {
-
-  const offset = (page - 1) * limit;
-
-  const result = await FollowUp.findAndCountAll({
-    where: {
-      status: "IN_PROGRESS",
-      currentStep: step
-    },
-    include: [
-      {
-        model: Student,
-        as: "student",
-        include: [
-
-          {
-            association: "class",
-            attributes: ["id", "name"]
-          },
-
-          {
-            association: "absences",
-            attributes: ["id", "date", "reason"],
-            limit: 5,
-            separate: true,
-            order: [["date", "DESC"]]
-          },
-
-          {
-            association: "responsibles",
-            attributes: ["id", "name", "phone"]
-          }
-
-        ]
+    const result = await FollowUp.findAndCountAll({
+      where: {
+        status: "IN_PROGRESS",
+        currentStep: step,
       },
+      include: [
+        {
+          model: Student,
+          as: "student",
+          include: [
+            {
+              association: "class",
+              attributes: ["id", "name"],
+            },
 
-      {
-        association: "history",
-        separate: true,
-        order: [["createdAt", "DESC"]]
-      }
+            {
+              association: "absences",
+              attributes: ["id", "date", "reason"],
+              limit: 5,
+              separate: true,
+              order: [["date", "DESC"]],
+            },
 
-    ],
-    limit,
-    offset,
-    order: [["updatedAt", "DESC"]]
-  });
+            {
+              association: "responsibles",
+              attributes: ["id", "name", "phone"],
+            },
+          ],
+        },
 
-  return {
-    total: result.count,
-    page,
-    totalPages: Math.ceil(result.count / limit),
-    data: result.rows
-  };
-}
+        {
+          association: "history",
+          separate: true,
+          order: [["createdAt", "DESC"]],
+        },
+      ],
+      limit,
+      offset,
+      order: [["updatedAt", "DESC"]],
+    });
 
+    return {
+      total: result.count,
+      page,
+      totalPages: Math.ceil(result.count / limit),
+      data: result.rows,
+    };
+  }
 
   async getSummary() {
-
     const total = await FollowUp.count({
-      where: { status: "IN_PROGRESS" }
+      where: { status: "IN_PROGRESS" },
     });
 
     const steps = [
       "STEP_1_STUDENT_WPP",
       "STEP_2_RESPONSIBLE_WPP",
       "STEP_3_SCHOOL_CONTACT",
-      "STEP_4_HOME_VISIT"
+      "STEP_4_HOME_VISIT",
     ];
 
     const stepCounts: any = {};
@@ -233,68 +209,77 @@ async listByStep(step: string, page = 1, limit = 20) {
       stepCounts[step] = await FollowUp.count({
         where: {
           status: "IN_PROGRESS",
-          currentStep: step
-        }
+          currentStep: step,
+        },
       });
     }
 
     return {
       total,
-      steps: stepCounts
+      steps: stepCounts,
     };
-}
+  }
 
-async getHistory(followUpId: number) {
+  async getHistory(followUpId: number) {
+    const history = await FollowUpHistory.findAll({
+      where: { followUpId },
+      order: [["createdAt", "DESC"]],
+    });
 
-  const history = await FollowUpHistory.findAll({
-    where: { followUpId },
+    return history;
+  }
+
+  async regress(id: number) {
+    const followUp = await FollowUp.findByPk(id);
+
+    if (!followUp) {
+      throw new Error("FollowUp não encontrado.");
+    }
+
+    if (followUp.status !== "IN_PROGRESS") {
+      throw new Error("Só é possível retornar etapas em casos ativos.");
+    }
+
+    const steps: FollowUpStep[] = [
+      "STEP_1_STUDENT_WPP",
+      "STEP_2_RESPONSIBLE_WPP",
+      "STEP_3_SCHOOL_CONTACT",
+      "STEP_4_HOME_VISIT",
+    ];
+
+    const currentIndex = steps.indexOf(followUp.currentStep);
+
+    // 🔴 Já está na primeira etapa
+    if (currentIndex <= 0) {
+      throw new Error("Já está na primeira etapa.");
+    }
+
+    const previousStep = steps[currentIndex - 1];
+
+    await followUp.update({
+      currentStep: previousStep,
+    });
+
+    return {
+      message: "Etapa retornada com sucesso.",
+      newStep: previousStep,
+    };
+  }
+
+  async listByStudent(studentId: number) {
+
+  return FollowUp.findAll({
+    where: { studentId },
+    include: [
+      {
+        association: "history",
+        separate: true,
+        order: [["createdAt", "DESC"]]
+      }
+    ],
     order: [["createdAt", "DESC"]]
   });
 
-  return history;
 }
-
-
-async regress(id: number) {
-
-  const followUp = await FollowUp.findByPk(id);
-
-  if (!followUp) {
-    throw new Error("FollowUp não encontrado.");
-  }
-
-  if (followUp.status !== "IN_PROGRESS") {
-    throw new Error("Só é possível retornar etapas em casos ativos.");
-  }
-
-  const steps: FollowUpStep[] = [
-  "STEP_1_STUDENT_WPP",
-  "STEP_2_RESPONSIBLE_WPP",
-  "STEP_3_SCHOOL_CONTACT",
-  "STEP_4_HOME_VISIT"
-];
-
-
-  const currentIndex = steps.indexOf(followUp.currentStep);
-
-  // 🔴 Já está na primeira etapa
-  if (currentIndex <= 0) {
-    throw new Error("Já está na primeira etapa.");
-  }
-
-  const previousStep = steps[currentIndex - 1];
-
-  await followUp.update({
-    currentStep: previousStep
-  });
-
-  return {
-    message: "Etapa retornada com sucesso.",
-    newStep: previousStep
-  };
-}
-
-
-
 
 }
