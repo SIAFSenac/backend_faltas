@@ -54,7 +54,7 @@ async registerAbsence(data: {
     date: absenceDate
   });
 
-  console.log("Falta criada:", absenceDate);
+  
 
   // 🔎 Busca último acompanhamento resolvido
   const lastResolvedFollowUp = await FollowUp.findOne({
@@ -65,7 +65,6 @@ async registerAbsence(data: {
     order: [["closedAt", "DESC"]]
   });
 
-  console.log("Último RESOLVED:", lastResolvedFollowUp?.closedAt);
 
   // 🎯 Monta filtro dinâmico
   const absenceFilter: any = {
@@ -84,7 +83,6 @@ async registerAbsence(data: {
     order: [["date", "ASC"]]
   });
 
-  console.log("Faltas consideradas no ciclo:", absences.map(a => a.date));
 
   // 📅 Agrupar por semana
   const weekMap: Record<string, number> = {};
@@ -101,19 +99,13 @@ async registerAbsence(data: {
     weekMap[key] = (weekMap[key] || 0) + 1;
   }
 
-  console.log("WeekMap:", weekMap);
-
   // 🔴 Verifica se alguma semana tem 2 ou mais faltas
   const hasRisk = Object.values(weekMap).some(count => count >= 2);
 
-  console.log("Entrar em risco?", hasRisk);
 
   if (hasRisk) {
 
     if (student.status !== "MONITORING") {
-
-      console.log("Atualizando aluno para MONITORING");
-
       await student.update({
         riskFlag: true,
         status: "MONITORING"
@@ -127,11 +119,7 @@ async registerAbsence(data: {
       }
     });
 
-    console.log("FollowUp IN_PROGRESS encontrado:", followUpExists?.id);
-
     if (!followUpExists) {
-
-      console.log("Criando novo FollowUp");
 
       await FollowUp.create({
         studentId: student.id
