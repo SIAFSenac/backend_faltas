@@ -36,7 +36,8 @@ export class FollowUpController {
   async resolve(req: Request, res: Response) {
     try {
       const { id } = req.params;
-      const result = await service.resolveCase(Number(id));
+      const resolvedBy = req.body?.resolvedBy;
+      const result = await service.resolveCase(Number(id), resolvedBy);
       return res.json(result);
     } catch (err: any) {
       return res.status(400).json({ error: err.message });
@@ -116,6 +117,23 @@ async listByStudent(req: Request, res: Response) {
   }
 }
 
+async listResolved(req: Request, res: Response) {
+  try {
+    const { page = 1, limit = 20, resolvedBy, studentId, q } = req.query;
+
+    const result = await service.listResolved({
+      page: Number(page),
+      limit: Number(limit),
+      resolvedBy: resolvedBy ? String(resolvedBy) as any : undefined,
+      studentId: studentId ? Number(studentId) : undefined,
+      q: q ? String(q) : undefined,
+    });
+
+    return res.json(result);
+  } catch (error: any) {
+    return res.status(400).json({ error: error.message });
+  }
+}
 
 
 

@@ -41,8 +41,27 @@ const stepQuerySchema = {
   limit: { required: false, rules: [rules.positiveInt()] },
 };
 
+const resolveBodySchema = {
+  resolvedBy: {
+    required: false,
+    rules: [rules.enumValues(["INSTRUCTOR", "COORDINATION"])],
+  },
+};
+
+const resolvedQuerySchema = {
+  page: { required: false, rules: [rules.positiveInt()] },
+  limit: { required: false, rules: [rules.positiveInt()] },
+  resolvedBy: {
+    required: false,
+    rules: [rules.enumValues(["INSTRUCTOR", "COORDINATION"])],
+  },
+  studentId: { required: false, rules: [rules.positiveInt()] },
+  q: { required: false, rules: [rules.maxLength(100)] },
+};
+
 // 🔵 Novo dashboard analítico
 router.get("/summary", controller.summary);
+router.get("/resolved", validateQuery(resolvedQuerySchema), controller.listResolved);
 
 // 🔵 Novo kanban paginado por etapa
 router.get("/", validateQuery(stepQuerySchema), controller.listByStep);
@@ -52,7 +71,12 @@ router.post("/attempt", validateBody(followUpAttemptSchema), controller.attempt)
 
 // 🔵 Fluxo
 router.put("/advance/:id", validateParams(idParamSchema), controller.advance);
-router.put("/resolve/:id", validateParams(idParamSchema), controller.resolve);
+router.put(
+  "/resolve/:id",
+  validateParams(idParamSchema),
+  validateBody(resolveBodySchema),
+  controller.resolve
+);
 router.put("/confirm/:id", validateParams(idParamSchema), controller.confirm);
 router.get("/:id/history", validateParams(idParamSchema), controller.getHistory);
 router.put("/regress/:id", validateParams(idParamSchema), controller.regress);
