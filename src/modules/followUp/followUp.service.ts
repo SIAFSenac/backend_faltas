@@ -1,7 +1,7 @@
 import { FollowUp, Student, Class } from "../../models";
 import { FollowUpHistory } from "../../models/FollowUpHistory";
 import { Op } from "sequelize";
-import { FollowUpStep } from "../../models/FollowUp";
+import { FollowUpResolvedBy, FollowUpStep } from "../../models/FollowUp";
 
 export class FollowUpService {
   // 📄 Listar alunos em acompanhamento
@@ -71,6 +71,10 @@ export class FollowUpService {
       throw new Error("Processo não encontrado.");
     }
 
+    if (followUp.status !== "IN_PROGRESS") {
+      throw new Error("Só é possível avançar etapas em casos ativos.");
+    }
+
     const steps = [
       "STEP_1_STUDENT_WPP",
       "STEP_2_RESPONSIBLE_WPP",
@@ -91,7 +95,10 @@ export class FollowUpService {
   }
 
   // ✅ Resolver caso (aluno voltou)
-  async resolveCase(followUpId: number) {
+  async resolveCase(
+    followUpId: number,
+    resolvedBy: FollowUpResolvedBy = "COORDINATION"
+  ) {
     const followUp = await FollowUp.findByPk(followUpId);
 
     if (!followUp) {
@@ -101,6 +108,7 @@ export class FollowUpService {
     await followUp.update({
       status: "RESOLVED",
       closedAt: new Date(),
+      resolvedBy,
     });
 
     const student = await Student.findByPk(followUp.studentId);
@@ -281,5 +289,69 @@ export class FollowUpService {
   });
 
 }
+
+  async listResolved(params: {
+    page?: number;
+    limit?: number;
+    resolvedBy?: FollowUpResolvedBy;
+    studentId?: number;
+    q?: string;
+  }) {
+    const page = params.page ?? 1;
+    const limit = params.limit ?? 20;
+    const offset = (page - 1) * limit;
+
+    const where: any = {
+      status: "RESOLVED",
+    };
+
+    if (params.resolvedBy) {
+      where.resolvedBy = params.resolvedBy;
+    }
+
+    if (params.studentId) {
+      where.studentId = params.studentId;
+    }
+
+    const studentWhere: any = {};
+
+    if (params.q) {
+      studentWhere[Op.or] = [
+        { name: { [Op.like]: `%${params.q}%` } },
+        { registrationNumber: { [Op.like]: `%${params.q}%` } },
+      ];
+    }
+
+    const studentInclude: any = {
+      model: Student,
+      as: "student",
+      include: [
+        {
+          association: "class",
+          attributes: ["id", "name"],
+        },
+      ],
+    };
+
+    if (Object.keys(studentWhere).length > 0) {
+      studentInclude.where = studentWhere;
+      studentInclude.required = true;
+    }
+
+    const result = await FollowUp.findAndCountAll({
+      where,
+      include: [studentInclude],
+      order: [["closedAt", "DESC"]],
+      limit,
+      offset,
+    });
+
+    return {
+      total: result.count,
+      page,
+      totalPages: Math.ceil(result.count / limit),
+      data: result.rows,
+    };
+  }
 
 }

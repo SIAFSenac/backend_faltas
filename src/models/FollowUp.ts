@@ -12,16 +12,22 @@ export type FollowUpStatus =
   | "RESOLVED"
   | "EVASION_CONFIRMED";
 
+export type FollowUpResolvedBy = "INSTRUCTOR" | "COORDINATION";
+
 interface FollowUpAttributes {
   id: number;
   studentId: number;
   currentStep: FollowUpStep;
   status: FollowUpStatus;
   closedAt?: Date;
+  resolvedBy?: FollowUpResolvedBy;
 }
 
 interface FollowUpCreationAttributes
-  extends Optional<FollowUpAttributes, "id" | "currentStep" | "status" | "closedAt"> {}
+  extends Optional<
+    FollowUpAttributes,
+    "id" | "currentStep" | "status" | "closedAt" | "resolvedBy"
+  > {}
 
 export class FollowUp
   extends Model<FollowUpAttributes, FollowUpCreationAttributes>
@@ -32,6 +38,7 @@ export class FollowUp
   public currentStep!: FollowUpStep;
   public status!: FollowUpStatus;
   public closedAt?: Date;
+  public resolvedBy?: FollowUpResolvedBy;
 }
 
 FollowUp.init(
@@ -64,6 +71,10 @@ FollowUp.init(
     },
     closedAt: {
       type: DataTypes.DATE,
+      allowNull: true,
+    },
+    resolvedBy: {
+      type: DataTypes.ENUM("INSTRUCTOR", "COORDINATION"),
       allowNull: true,
     },
   },

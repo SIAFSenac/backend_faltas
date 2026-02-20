@@ -4,6 +4,12 @@ import { Op } from "sequelize";
 
 export class AbsenceService {
 
+  private formatDateOnly(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
 
   private getWeekNumber(date: Date): number {
 
@@ -72,8 +78,12 @@ async registerAbsence(data: {
   };
 
   if (lastResolvedFollowUp?.closedAt) {
+    const resolvedDateOnly = this.formatDateOnly(
+      new Date(lastResolvedFollowUp.closedAt)
+    );
+
     absenceFilter.date = {
-      [Op.gt]: lastResolvedFollowUp.closedAt
+      [Op.gt]: resolvedDateOnly
     };
   }
 
