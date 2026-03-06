@@ -1,5 +1,7 @@
 import { Request, Response } from "express";
 import { StudentService } from "./student.service";
+import { AuthRequest } from "../../shared/middlewares/auth.middleware";
+import { Class } from "../../models";
 
 export class StudentController {
   private service = new StudentService();
@@ -25,10 +27,27 @@ export class StudentController {
   }
 
   // ✅ Listar por turma
-  async listByClass(req: Request, res: Response) {
+  async listByClass(req: AuthRequest, res: Response) {
     try {
       const classId = Number(req.params.classId);
-      const students = await this.service.listByClass(classId);
+      if (req.user?.role === "INSTRUCTOR") {
+        const ownClass = await Class.findOne({
+          where: {
+            id: classId,
+            instructorId: Number(req.user.id),
+          },
+        });
+
+        if (!ownClass) {
+          return res.status(403).json({ error: "Forbidden" });
+        }
+      }
+
+      const hasPagination =
+        req.query.page !== undefined || req.query.limit !== undefined;
+      const page = hasPagination ? Number(req.query.page) || 1 : undefined;
+      const limit = hasPagination ? Number(req.query.limit) || 10 : undefined;
+      const students = await this.service.listByClass(classId, page, limit);
       return res.json(students);
     } catch (error: any) {
       return res.status(400).json({ error: error.message });

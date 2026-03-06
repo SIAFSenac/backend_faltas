@@ -1,5 +1,6 @@
-import { Router } from "express";
+﻿import { Router } from "express";
 import { StudentController } from "./student.controller";
+import { roleMiddleware } from "../../shared/middlewares/role.middleware";
 import {
   rules,
   validateBody,
@@ -9,6 +10,12 @@ import {
 
 const router = Router();
 const controller = new StudentController();
+const coordinationOnly = roleMiddleware(["COORDINATION", "SUPER_ADMIN"]);
+const instructorOrCoordination = roleMiddleware([
+  "INSTRUCTOR",
+  "COORDINATION",
+  "SUPER_ADMIN",
+]);
 
 const studentCreateSchema = {
   name: { required: true, rules: [rules.nonEmptyString()] },
@@ -37,24 +44,27 @@ const paginationQuerySchema = {
   limit: { required: false, rules: [rules.positiveInt()] },
 };
 
-router.post("/", validateBody(studentCreateSchema), controller.create.bind(controller));
-router.get("/", validateQuery(paginationQuerySchema), controller.list.bind(controller));
+router.post("/", coordinationOnly, validateBody(studentCreateSchema), controller.create.bind(controller));
+router.get("/", coordinationOnly, validateQuery(paginationQuerySchema), controller.list.bind(controller));
 router.get(
   "/class/:classId",
+  instructorOrCoordination,
   validateParams(classIdParamSchema),
   validateQuery(paginationQuerySchema),
   controller.listByClass.bind(controller)
 );
-router.get("/:id", validateParams(idParamSchema), controller.getById.bind(controller));
+router.get("/:id", coordinationOnly, validateParams(idParamSchema), controller.getById.bind(controller));
 router.put(
   "/:id",
+  coordinationOnly,
   validateParams(idParamSchema),
   validateBody(studentUpdateSchema, { atLeastOne: true }),
   controller.update.bind(controller)
 );
-router.delete("/:id", validateParams(idParamSchema), controller.delete.bind(controller));
+router.delete("/:id", coordinationOnly, validateParams(idParamSchema), controller.delete.bind(controller));
 router.put(
   "/:id/reset-status",
+  coordinationOnly,
   validateParams(idParamSchema),
   controller.resetStatus.bind(controller)
 );

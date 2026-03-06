@@ -14,4 +14,21 @@ export class DashboardController {
     }
   }
 
+  async evadedStudents(req: Request, res: Response) {
+    try {
+      const { page = 1, limit = 10, classId, q } = req.query;
+
+      const data = await service.listEvadedStudents({
+        page: Number(page),
+        limit: Number(limit),
+        classId: classId ? Number(classId) : undefined,
+        q: q ? String(q) : undefined,
+      });
+
+      return res.json(data);
+    } catch (error: any) {
+      return res.status(500).json({ error: error.message });
+    }
+  }
+
 }

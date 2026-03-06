@@ -2,6 +2,7 @@ import { FollowUp, Student, Class } from "../../models";
 import { FollowUpHistory } from "../../models/FollowUpHistory";
 import { Op } from "sequelize";
 import { FollowUpResolvedBy, FollowUpStep } from "../../models/FollowUp";
+import { emitDataChanged } from "../../shared/websocket";
 
 export class FollowUpService {
   // 📄 Listar alunos em acompanhamento
@@ -14,6 +15,11 @@ export class FollowUpService {
       include: [
         {
           model: Student,
+          where: {
+            status: "MONITORING",
+            riskFlag: true,
+          },
+          required: true,
           include: [
             {
               association: "class",
@@ -60,6 +66,8 @@ export class FollowUpService {
       success: data.success,
     });
 
+    emitDataChanged("followup:attempt");
+
     return { message: "Tentativa registrada com sucesso." };
   }
 
@@ -90,6 +98,7 @@ export class FollowUpService {
 
     followUp.currentStep = steps[currentIndex + 1] as any;
     await followUp.save();
+    emitDataChanged("followup:advance");
 
     return { message: "Etapa avançada com sucesso." };
   }
@@ -120,6 +129,8 @@ export class FollowUpService {
       });
     }
 
+    emitDataChanged("followup:resolve");
+
     return { message: "Caso resolvido com sucesso." };
   }
 
@@ -144,6 +155,8 @@ export class FollowUpService {
       });
     }
 
+    emitDataChanged("followup:confirm");
+
     return { message: "Evasão confirmada." };
   }
 
@@ -159,6 +172,11 @@ export class FollowUpService {
         {
           model: Student,
           as: "student",
+          where: {
+            status: "MONITORING",
+            riskFlag: true,
+          },
+          required: true,
           include: [
             {
               association: "class",
@@ -202,6 +220,17 @@ export class FollowUpService {
   async getSummary() {
     const total = await FollowUp.count({
       where: { status: "IN_PROGRESS" },
+      include: [
+        {
+          model: Student,
+          as: "student",
+          where: {
+            status: "MONITORING",
+            riskFlag: true,
+          },
+          required: true,
+        },
+      ],
     });
 
     const steps = [
@@ -219,6 +248,17 @@ export class FollowUpService {
           status: "IN_PROGRESS",
           currentStep: step,
         },
+        include: [
+          {
+            model: Student,
+            as: "student",
+            where: {
+              status: "MONITORING",
+              riskFlag: true,
+            },
+            required: true,
+          },
+        ],
       });
     }
 
@@ -267,6 +307,7 @@ export class FollowUpService {
     await followUp.update({
       currentStep: previousStep,
     });
+    emitDataChanged("followup:regress");
 
     return {
       message: "Etapa retornada com sucesso.",

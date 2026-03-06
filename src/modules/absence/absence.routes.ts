@@ -1,6 +1,6 @@
-import { Router } from "express";
+﻿import { Router } from "express";
 import { AbsenceController } from "./absence.controller";
-import { authMiddleware } from "../../shared/middlewares/auth.middleware";
+import { roleMiddleware } from "../../shared/middlewares/role.middleware";
 import {
   rules,
   validateBody,
@@ -9,10 +9,15 @@ import {
 
 const router = Router();
 const controller = new AbsenceController();
+const instructorOrCoordination = roleMiddleware([
+  "INSTRUCTOR",
+  "COORDINATION",
+  "SUPER_ADMIN",
+]);
 
 const absenceCreateSchema = {
   studentId: { required: true, rules: [rules.positiveInt()] },
-  instructorId: { required: true, rules: [rules.positiveInt()] },
+  instructorId: { required: false, rules: [rules.positiveInt()] },
   date: { required: true, rules: [rules.dateOnly()] },
   reason: { required: false, rules: [rules.maxLength(500)] },
 };
@@ -30,26 +35,25 @@ const studentIdParamSchema = {
   studentId: { required: true, rules: [rules.positiveInt()] },
 };
 
-router.post("/", validateBody(absenceCreateSchema), controller.create);
+router.post("/", instructorOrCoordination, validateBody(absenceCreateSchema), controller.create.bind(controller));
 router.get(
   "/student/:studentId",
-  authMiddleware,
+  instructorOrCoordination,
   validateParams(studentIdParamSchema),
-  controller.listByStudent
+  controller.listByStudent.bind(controller)
 );
 router.put(
   "/:id",
-  authMiddleware,
+  instructorOrCoordination,
   validateParams(idParamSchema),
   validateBody(absenceUpdateSchema, { atLeastOne: true }),
-  controller.update
+  controller.update.bind(controller)
 );
 router.delete(
   "/:id",
-  authMiddleware,
+  instructorOrCoordination,
   validateParams(idParamSchema),
-  controller.delete
+  controller.delete.bind(controller)
 );
-
 
 export default router;

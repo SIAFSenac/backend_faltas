@@ -1,6 +1,6 @@
-import { Router } from "express";
+﻿import { Router } from "express";
 import { FollowUpController } from "./followUp.controller";
-import { authMiddleware } from "../../shared/middlewares/auth.middleware";
+import { roleMiddleware } from "../../shared/middlewares/role.middleware";
 import {
   rules,
   validateBody,
@@ -10,6 +10,13 @@ import {
 
 const router = Router();
 const controller = new FollowUpController();
+
+const coordinationOnly = roleMiddleware(["COORDINATION", "SUPER_ADMIN"]);
+const instructorOrCoordination = roleMiddleware([
+  "INSTRUCTOR",
+  "COORDINATION",
+  "SUPER_ADMIN",
+]);
 
 const followUpAttemptSchema = {
   followUpId: { required: true, rules: [rules.positiveInt()] },
@@ -59,35 +66,28 @@ const resolvedQuerySchema = {
   q: { required: false, rules: [rules.maxLength(100)] },
 };
 
-// 🔵 Novo dashboard analítico
-router.get("/summary", controller.summary);
-router.get("/resolved", validateQuery(resolvedQuerySchema), controller.listResolved);
+router.get("/summary", coordinationOnly, controller.summary.bind(controller));
+router.get("/resolved", coordinationOnly, validateQuery(resolvedQuerySchema), controller.listResolved.bind(controller));
+router.get("/", coordinationOnly, validateQuery(stepQuerySchema), controller.listByStep.bind(controller));
 
-// 🔵 Novo kanban paginado por etapa
-router.get("/", validateQuery(stepQuerySchema), controller.listByStep);
+router.post("/attempt", coordinationOnly, validateBody(followUpAttemptSchema), controller.attempt.bind(controller));
 
-// 🔵 Registrar tentativa
-router.post("/attempt", validateBody(followUpAttemptSchema), controller.attempt);
-
-// 🔵 Fluxo
-router.put("/advance/:id", validateParams(idParamSchema), controller.advance);
+router.put("/advance/:id", coordinationOnly, validateParams(idParamSchema), controller.advance.bind(controller));
 router.put(
   "/resolve/:id",
+  instructorOrCoordination,
   validateParams(idParamSchema),
   validateBody(resolveBodySchema),
-  controller.resolve
+  controller.resolve.bind(controller)
 );
-router.put("/confirm/:id", validateParams(idParamSchema), controller.confirm);
-router.get("/:id/history", validateParams(idParamSchema), controller.getHistory);
-router.put("/regress/:id", validateParams(idParamSchema), controller.regress);
+router.put("/confirm/:id", coordinationOnly, validateParams(idParamSchema), controller.confirm.bind(controller));
+router.get("/:id/history", coordinationOnly, validateParams(idParamSchema), controller.getHistory.bind(controller));
+router.put("/regress/:id", coordinationOnly, validateParams(idParamSchema), controller.regress.bind(controller));
 router.get(
   "/student/:studentId",
-  authMiddleware,
+  instructorOrCoordination,
   validateParams(studentIdParamSchema),
   controller.listByStudent.bind(controller)
 );
-
-
-
 
 export default router;

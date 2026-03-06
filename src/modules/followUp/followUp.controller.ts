@@ -1,9 +1,30 @@
 import { Request, Response } from "express";
 import { FollowUpService } from "./followUp.service";
+import { AuthRequest } from "../../shared/middlewares/auth.middleware";
+import { Class, FollowUp, Student } from "../../models";
 
 const service = new FollowUpService();
 
 export class FollowUpController {
+  private async instructorOwnsStudent(instructorId: number, studentId: number) {
+    const student = await Student.findByPk(studentId);
+    if (!student) return false;
+
+    const cls = await Class.findOne({
+      where: {
+        id: student.classId,
+        instructorId,
+      },
+    });
+
+    return !!cls;
+  }
+
+  private async instructorOwnsFollowUp(instructorId: number, followUpId: number) {
+    const followUp = await FollowUp.findByPk(followUpId);
+    if (!followUp) return false;
+    return this.instructorOwnsStudent(instructorId, followUp.studentId);
+  }
 
   async list(req: Request, res: Response) {
     try {
@@ -33,10 +54,20 @@ export class FollowUpController {
     }
   }
 
-  async resolve(req: Request, res: Response) {
+  async resolve(req: AuthRequest, res: Response) {
     try {
       const { id } = req.params;
-      const resolvedBy = req.body?.resolvedBy;
+      const userRole = String(req.user?.role || "");
+      const userId = Number(req.user?.id);
+
+      if (userRole === "INSTRUCTOR") {
+        const canManage = await this.instructorOwnsFollowUp(userId, Number(id));
+        if (!canManage) {
+          return res.status(403).json({ error: "Forbidden" });
+        }
+      }
+
+      const resolvedBy = userRole === "INSTRUCTOR" ? "INSTRUCTOR" : "COORDINATION";
       const result = await service.resolveCase(Number(id), resolvedBy);
       return res.json(result);
     } catch (err: any) {
@@ -104,9 +135,18 @@ async regress(req: Request, res: Response) {
   }
 }
 
-async listByStudent(req: Request, res: Response) {
+async listByStudent(req: AuthRequest, res: Response) {
   try {
     const { studentId } = req.params;
+    const userRole = String(req.user?.role || "");
+    const userId = Number(req.user?.id);
+
+    if (userRole === "INSTRUCTOR") {
+      const canManage = await this.instructorOwnsStudent(userId, Number(studentId));
+      if (!canManage) {
+        return res.status(403).json({ error: "Forbidden" });
+      }
+    }
 
     const result = await service.listByStudent(Number(studentId));
 

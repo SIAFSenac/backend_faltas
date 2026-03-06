@@ -1,6 +1,6 @@
-import { Router } from "express";
+﻿import { Router } from "express";
 import { ResponsibleController } from "./responsible.controller";
-import { authMiddleware } from "../../shared/middlewares/auth.middleware";
+import { roleMiddleware } from "../../shared/middlewares/role.middleware";
 import {
   rules,
   validateBody,
@@ -9,6 +9,7 @@ import {
 
 const router = Router();
 const controller = new ResponsibleController();
+const coordinationOnly = roleMiddleware(["COORDINATION", "SUPER_ADMIN"]);
 
 const responsibleCreateSchema = {
   name: { required: true, rules: [rules.nonEmptyString()] },
@@ -37,46 +38,37 @@ const studentIdParamSchema = {
   studentId: { required: true, rules: [rules.positiveInt()] },
 };
 
-/* ===========================
-   RESPONSIBLE ROUTES
-=========================== */
-
-// Criar responsável
 router.post(
   "/",
-  authMiddleware,
+  coordinationOnly,
   validateBody(responsibleCreateSchema),
   controller.create.bind(controller)
 );
 
-// Listar todos
 router.get(
   "/",
-  authMiddleware,
+  coordinationOnly,
   controller.list.bind(controller)
 );
 
-// Listar por aluno
 router.get(
   "/student/:studentId",
-  authMiddleware,
+  coordinationOnly,
   validateParams(studentIdParamSchema),
   controller.listByStudent.bind(controller)
 );
 
-// Atualizar responsável
 router.put(
   "/:id",
-  authMiddleware,
+  coordinationOnly,
   validateParams(idParamSchema),
   validateBody(responsibleUpdateSchema, { atLeastOne: true }),
   controller.update.bind(controller)
 );
 
-// Excluir responsável
 router.delete(
   "/:id",
-  authMiddleware,
+  coordinationOnly,
   validateParams(idParamSchema),
   controller.delete.bind(controller)
 );

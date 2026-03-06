@@ -1,4 +1,5 @@
 import { Class, Instructor, Student } from "../../models";
+import { Op, WhereOptions } from "sequelize";
 
 export class ClassService {
 
@@ -19,22 +20,64 @@ export class ClassService {
   }
 
   // ✅ LIST (já existia - mantido)
-  async list() {
-    return Class.findAll({
+  async list(page?: number, limit?: number, instructorId?: number, q?: string) {
+    const where: WhereOptions = {};
+    if (instructorId) {
+      (where as any).instructorId = instructorId;
+    }
+    if (q) {
+      (where as any)[Op.or] = [
+        { name: { [Op.like]: `%${q}%` } },
+        { course: { [Op.like]: `%${q}%` } }
+      ];
+    }
+
+    if (!page && !limit) {
+      return Class.findAll({
+        where,
+        include: [
+          {
+            model: Instructor,
+            attributes: ["id", "name", "email"]
+          }
+        ],
+        order: [["createdAt", "DESC"]]
+      });
+    }
+
+    const safePage = Math.max(1, Number(page) || 1);
+    const safeLimit = Math.max(1, Number(limit) || 10);
+    const offset = (safePage - 1) * safeLimit;
+
+    const result = await Class.findAndCountAll({
+      where,
       include: [
         {
           model: Instructor,
           attributes: ["id", "name", "email"]
         }
       ],
+      limit: safeLimit,
+      offset,
       order: [["createdAt", "DESC"]]
     });
+
+    return {
+      total: result.count,
+      page: safePage,
+      totalPages: Math.max(1, Math.ceil(result.count / safeLimit)),
+      data: result.rows
+    };
   }
 
   // ✅ GET BY ID
-  async getById(id: number) {
+  async getById(id: number, instructorId?: number) {
 
-    const turma = await Class.findByPk(id, {
+    const turma = await Class.findOne({
+      where: {
+        id,
+        ...(instructorId ? { instructorId } : {})
+      },
       include: [
         {
           model: Instructor,

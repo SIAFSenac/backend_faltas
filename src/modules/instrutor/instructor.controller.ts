@@ -15,7 +15,17 @@ export class InstructorController {
   }
 
   async list(req: Request, res: Response) {
-    const result = await service.list();
+    const hasPagination = req.query.page !== undefined || req.query.limit !== undefined;
+    const page = hasPagination ? Number(req.query.page) || 1 : undefined;
+    const limit = hasPagination ? Number(req.query.limit) || 10 : undefined;
+    const role = req.query.role ? String(req.query.role) as any : undefined;
+    const q = req.query.q ? String(req.query.q).trim() : undefined;
+    const result = await service.list({
+      page,
+      limit,
+      role,
+      q: q || undefined,
+    });
     return res.json(result);
   }
 

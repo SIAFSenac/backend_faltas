@@ -179,4 +179,57 @@ export class DashboardService {
       evasionByClass: evasionByClassRaw
     };
   }
+
+  async listEvadedStudents(params: {
+    page?: number;
+    limit?: number;
+    classId?: number;
+    q?: string;
+  }) {
+    const page = params.page ?? 1;
+    const limit = params.limit ?? 10;
+    const offset = (page - 1) * limit;
+
+    const where: any = { status: "EVASION" };
+
+    if (params.classId) {
+      where.classId = params.classId;
+    }
+
+    if (params.q) {
+      where[Op.or] = [
+        { name: { [Op.like]: `%${params.q}%` } },
+        { registrationNumber: { [Op.like]: `%${params.q}%` } },
+      ];
+    }
+
+    const result = await Student.findAndCountAll({
+      where,
+      include: [
+        {
+          association: "class",
+          attributes: ["id", "name"],
+        },
+        {
+          association: "followUps",
+          attributes: ["id", "closedAt", "status"],
+          where: { status: "EVASION_CONFIRMED" },
+          required: false,
+          separate: true,
+          limit: 1,
+          order: [["closedAt", "DESC"]],
+        },
+      ],
+      order: [["name", "ASC"]],
+      limit,
+      offset,
+    });
+
+    return {
+      total: result.count,
+      page,
+      totalPages: Math.max(1, Math.ceil(result.count / limit)),
+      data: result.rows,
+    };
+  }
 }

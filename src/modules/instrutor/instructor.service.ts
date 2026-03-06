@@ -1,5 +1,6 @@
 import { Instructor } from "../../models";
 import bcrypt from "bcryptjs";
+import { Op } from "sequelize";
 
 export class InstructorService {
 
@@ -26,10 +27,51 @@ export class InstructorService {
     });
   }
 
-  async list() {
-    return Instructor.findAll({
-      attributes: { exclude: ["password"] }
+  async list(params: {
+    page?: number;
+    limit?: number;
+    role?: "INSTRUCTOR" | "COORDINATION" | "SUPER_ADMIN";
+    q?: string;
+  }) {
+    const where: any = {};
+
+    if (params.role) {
+      where.role = params.role;
+    }
+
+    if (params.q) {
+      where.name = { [Op.like]: `%${params.q}%` };
+    }
+
+    const page = params.page;
+    const limit = params.limit;
+
+    if (!page && !limit) {
+      return Instructor.findAll({
+        where,
+        attributes: { exclude: ["password"] },
+        order: [["createdAt", "DESC"]],
+      });
+    }
+
+    const safePage = Math.max(1, Number(page) || 1);
+    const safeLimit = Math.max(1, Number(limit) || 10);
+    const offset = (safePage - 1) * safeLimit;
+
+    const result = await Instructor.findAndCountAll({
+      where,
+      attributes: { exclude: ["password"] },
+      order: [["createdAt", "DESC"]],
+      limit: safeLimit,
+      offset,
     });
+
+    return {
+      total: result.count,
+      page: safePage,
+      totalPages: Math.max(1, Math.ceil(result.count / safeLimit)),
+      data: result.rows
+    };
   }
 
   // 🆕 Atualizar nome e role

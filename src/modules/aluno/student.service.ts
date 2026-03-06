@@ -29,21 +29,48 @@ export class StudentService {
         }
       },
       include: [Class],
-      order: [["createdAt", "DESC"]]
+      order: [["name", "ASC"]]
     });
   }
 
   // ✅ LIST BY CLASS (mantido)
-  async listByClass(classId: number) {
-    return Student.findAll({
+  async listByClass(classId: number, page?: number, limit?: number) {
+    if (!page && !limit) {
+      return Student.findAll({
+        where: {
+          classId,
+          status: {
+            [Op.ne]: "EVASION"
+          }
+        },
+        include: [Class],
+        order: [["name", "ASC"]]
+      });
+    }
+
+    const safePage = Math.max(1, Number(page) || 1);
+    const safeLimit = Math.max(1, Number(limit) || 10);
+    const offset = (safePage - 1) * safeLimit;
+
+    const result = await Student.findAndCountAll({
       where: {
         classId,
         status: {
           [Op.ne]: "EVASION"
         }
       },
-      include: [Class]
+      include: [Class],
+      limit: safeLimit,
+      offset,
+      order: [["name", "ASC"]]
     });
+
+    return {
+      total: result.count,
+      page: safePage,
+      totalPages: Math.max(1, Math.ceil(result.count / safeLimit)),
+      data: result.rows
+    };
   }
 
   // ✅ GET BY ID
@@ -143,7 +170,7 @@ export class StudentService {
     include: [Class],
     limit,
     offset,
-    order: [["createdAt", "DESC"]]
+    order: [["name", "ASC"]]
   });
 
   return {

@@ -1,6 +1,6 @@
-import { Router } from "express";
+﻿import { Router } from "express";
 import { ContactAttemptController } from "./contactAttempt.controller";
-import { authMiddleware } from "../../shared/middlewares/auth.middleware";
+import { roleMiddleware } from "../../shared/middlewares/role.middleware";
 import {
   rules,
   validateBody,
@@ -9,10 +9,15 @@ import {
 
 const router = Router();
 const controller = new ContactAttemptController();
+const instructorOrCoordination = roleMiddleware([
+  "INSTRUCTOR",
+  "COORDINATION",
+  "SUPER_ADMIN",
+]);
 
 const contactAttemptCreateSchema = {
   followUpId: { required: true, rules: [rules.positiveInt()] },
-  instructorId: { required: true, rules: [rules.positiveInt()] },
+  instructorId: { required: false, rules: [rules.positiveInt()] },
   contactType: {
     required: true,
     rules: [rules.enumValues(["PHONE", "WHATSAPP", "EMAIL", "IN_PERSON"])],
@@ -30,13 +35,13 @@ const followUpIdParamSchema = {
 
 router.post(
   "/",
-  authMiddleware,
+  instructorOrCoordination,
   validateBody(contactAttemptCreateSchema),
   controller.create
 );
 router.get(
   "/followup/:followUpId",
-  authMiddleware,
+  instructorOrCoordination,
   validateParams(followUpIdParamSchema),
   controller.listByFollowUp
 );
