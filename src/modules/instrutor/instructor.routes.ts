@@ -1,4 +1,4 @@
-﻿import { Router } from "express";
+import { Router } from "express";
 import { InstructorController } from "./instructor.controller";
 import { roleMiddleware } from "../../shared/middlewares/role.middleware";
 import {
@@ -44,8 +44,20 @@ const listQuerySchema = {
   q: { required: false, rules: [rules.maxLength(100)] },
 };
 
+const accessLogQuerySchema = {
+  page: { required: false, rules: [rules.positiveInt()] },
+  limit: { required: false, rules: [rules.positiveInt()] },
+  instructorId: { required: false, rules: [rules.positiveInt()] },
+};
+
 router.post("/", coordinationOnly, validateBody(instructorCreateSchema), controller.create);
 router.get("/", coordinationOnly, validateQuery(listQuerySchema), controller.list);
+router.get(
+  "/access-logs",
+  coordinationOnly,
+  validateQuery(accessLogQuerySchema),
+  controller.accessLogs
+);
 router.put(
   "/:id",
   coordinationOnly,

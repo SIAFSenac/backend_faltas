@@ -4,7 +4,6 @@ import { InstructorService } from "./instructor.service";
 const service = new InstructorService();
 
 export class InstructorController {
-
   async create(req: Request, res: Response) {
     try {
       const result = await service.create(req.body);
@@ -26,6 +25,16 @@ export class InstructorController {
       role,
       q: q || undefined,
     });
+    return res.json(result);
+  }
+
+  async accessLogs(req: Request, res: Response) {
+    const result = await service.listAccessLogs({
+      instructorId: req.query.instructorId ? Number(req.query.instructorId) : undefined,
+      page: req.query.page ? Number(req.query.page) : 1,
+      limit: req.query.limit ? Number(req.query.limit) : 20,
+    });
+
     return res.json(result);
   }
 
@@ -62,5 +71,4 @@ export class InstructorController {
       return res.status(400).json({ error: error.message });
     }
   }
-
 }

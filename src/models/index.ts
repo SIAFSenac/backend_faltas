@@ -6,6 +6,7 @@ import { FollowUp } from "./FollowUp";
 import { Responsible } from "./Responsable";
 import { ContactAttempt } from "./ContactAttempt";
 import { FollowUpHistory } from "./FollowUpHistory";
+import { InstructorAccess } from "./InstructorAccess";
 
 /* ===========================
    RELACIONAMENTOS
@@ -31,7 +32,6 @@ Absence.belongsTo(Instructor);
 Student.hasMany(FollowUp, { foreignKey: "studentId", as: "followUps" });
 FollowUp.belongsTo(Student, { foreignKey: "studentId" });
 
-
 // Student -> Responsible
 Student.hasMany(Responsible, { as: "responsibles" });
 Responsible.belongsTo(Student);
@@ -43,6 +43,10 @@ ContactAttempt.belongsTo(FollowUp);
 // Instructor -> ContactAttempt
 Instructor.hasMany(ContactAttempt);
 ContactAttempt.belongsTo(Instructor);
+
+// Instructor -> InstructorAccess
+Instructor.hasMany(InstructorAccess, { as: "accesses", foreignKey: "instructorId" });
+InstructorAccess.belongsTo(Instructor, { foreignKey: "instructorId" });
 
 // FollowUp -> FollowUpHistory
 FollowUp.hasMany(FollowUpHistory, { as: "history", foreignKey: "followUpId" });
@@ -56,5 +60,6 @@ export {
   FollowUp,
   Responsible,
   ContactAttempt,
-  FollowUpHistory
+  FollowUpHistory,
+  InstructorAccess
 };

@@ -1,9 +1,8 @@
-import { Instructor } from "../../models";
+import { Instructor, InstructorAccess } from "../../models";
 import bcrypt from "bcryptjs";
 import { generateToken } from "../../shared/utils/jwt";
 
 export class AuthService {
-
   async login(email: string, password: string) {
     const user = await Instructor.findOne({ where: { email } });
 
@@ -16,6 +15,10 @@ export class AuthService {
     if (!validPassword) {
       throw new Error("Invalid credentials");
     }
+
+    await InstructorAccess.create({
+      instructorId: user.id,
+    });
 
     const token = generateToken({
       id: user.id,

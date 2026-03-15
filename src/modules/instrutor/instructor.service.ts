@@ -1,8 +1,50 @@
-import { Instructor } from "../../models";
+import { Instructor, InstructorAccess } from "../../models";
 import bcrypt from "bcryptjs";
-import { Op } from "sequelize";
+import { fn, col, Op } from "sequelize";
 
 export class InstructorService {
+  private async attachAccessSummary(instructors: any[]) {
+    if (instructors.length === 0) {
+      return instructors;
+    }
+
+    const instructorIds = instructors.map((instructor) => Number(instructor.id));
+    const accessSummaryRows = await InstructorAccess.findAll({
+      where: {
+        instructorId: {
+          [Op.in]: instructorIds,
+        },
+      },
+      attributes: [
+        "instructorId",
+        [fn("COUNT", col("id")), "accessCount"],
+        [fn("MAX", col("loggedAt")), "lastAccessAt"],
+      ],
+      group: ["instructorId"],
+      raw: true,
+    });
+
+    const accessSummaryMap = new Map(
+      accessSummaryRows.map((row: any) => [
+        Number(row.instructorId),
+        {
+          accessCount: Number(row.accessCount || 0),
+          lastAccessAt: row.lastAccessAt || null,
+        },
+      ])
+    );
+
+    return instructors.map((instructor) => {
+      const plain = typeof instructor.get === "function" ? instructor.get({ plain: true }) : instructor;
+      const summary = accessSummaryMap.get(Number(plain.id));
+
+      return {
+        ...plain,
+        accessCount: summary?.accessCount || 0,
+        lastAccessAt: summary?.lastAccessAt || null,
+      };
+    });
+  }
 
   async create(data: {
     name: string;
@@ -10,7 +52,6 @@ export class InstructorService {
     password: string;
     role: "INSTRUCTOR" | "COORDINATION";
   }) {
-
     const existing = await Instructor.findOne({
       where: { email: data.email }
     });
@@ -47,11 +88,13 @@ export class InstructorService {
     const limit = params.limit;
 
     if (!page && !limit) {
-      return Instructor.findAll({
+      const rows = await Instructor.findAll({
         where,
         attributes: { exclude: ["password"] },
         order: [["createdAt", "DESC"]],
       });
+
+      return this.attachAccessSummary(rows as any[]);
     }
 
     const safePage = Math.max(1, Number(page) || 1);
@@ -66,20 +109,56 @@ export class InstructorService {
       offset,
     });
 
+    const data = await this.attachAccessSummary(result.rows as any[]);
+
     return {
       total: result.count,
       page: safePage,
       totalPages: Math.max(1, Math.ceil(result.count / safeLimit)),
-      data: result.rows
+      data,
     };
   }
 
-  // 🆕 Atualizar nome e role
+  async listAccessLogs(params: {
+    instructorId?: number;
+    page?: number;
+    limit?: number;
+  }) {
+    const where: any = {};
+
+    if (params.instructorId) {
+      where.instructorId = params.instructorId;
+    }
+
+    const safePage = Math.max(1, Number(params.page) || 1);
+    const safeLimit = Math.max(1, Math.min(100, Number(params.limit) || 20));
+    const offset = (safePage - 1) * safeLimit;
+
+    const result = await InstructorAccess.findAndCountAll({
+      where,
+      include: [
+        {
+          model: Instructor,
+          attributes: ["id", "name", "email", "role"],
+        },
+      ],
+      order: [["loggedAt", "DESC"]],
+      limit: safeLimit,
+      offset,
+    });
+
+    return {
+      total: result.count,
+      page: safePage,
+      totalPages: Math.max(1, Math.ceil(result.count / safeLimit)),
+      data: result.rows,
+    };
+  }
+
   async update(id: number, data: {
     name?: string;
     role?: "INSTRUCTOR" | "COORDINATION";
   }) {
-
     const instructor = await Instructor.findByPk(id);
 
     if (!instructor) {
@@ -91,9 +170,7 @@ export class InstructorService {
     return instructor;
   }
 
-  // 🆕 Resetar senha para padrão
   async resetPassword(id: number) {
-
     const instructor = await Instructor.findByPk(id);
 
     if (!instructor) {
@@ -112,9 +189,7 @@ export class InstructorService {
     };
   }
 
-  // 🆕 Excluir instrutor
   async delete(id: number) {
-
     const instructor = await Instructor.findByPk(id);
 
     if (!instructor) {
@@ -125,5 +200,4 @@ export class InstructorService {
 
     return { message: "Instrutor removido com sucesso." };
   }
-
 }
