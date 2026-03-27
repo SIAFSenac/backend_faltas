@@ -3,7 +3,7 @@ import cors from "cors";
 import routes from "./routes";
 
 const app = express();
-
+// comentario
 app.use(cors());
 app.use(express.json());
 
