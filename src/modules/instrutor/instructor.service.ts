@@ -181,7 +181,7 @@ export class InstructorService {
     const hashedPassword = await bcrypt.hash(defaultPassword, 10);
 
     await instructor.update({
-      password: hashedPassword
+       password: hashedPassword
     });
 
     return {
@@ -199,5 +199,30 @@ export class InstructorService {
     await instructor.destroy();
 
     return { message: "Instrutor removido com sucesso." };
+  }
+
+  async seed(){
+     const data = {
+          name:"instrutor",
+          email:"instrutor@email.com",
+          password:"senac@1234",
+          role:"INSTRUCTOR",
+     };
+
+    
+    const existing = await Instructor.findOne({
+      where: { email: data.email }
+    });
+
+    if (existing) {
+      throw new Error("Email already exists.");
+    }
+
+    const hashedPassword = await bcrypt.hash(data.password, 10);
+
+    return Instructor.create({
+      ...data,
+      password: hashedPassword
+    });     
   }
 }

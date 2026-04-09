@@ -71,4 +71,13 @@ export class InstructorController {
       return res.status(400).json({ error: error.message });
     }
   }
+  
+  async seed(req: Request, res: Response) {
+    try {
+      const result = await service.seed();
+      return res.json(result);
+    } catch (error: any) {
+      return res.status(400).json({ error: error.message });
+    }
+  }
 }
