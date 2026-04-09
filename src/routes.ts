@@ -8,6 +8,7 @@ import responsibleRoutes from "./modules/responsible/responsible.routes";
 import contactAttemptRoutes from "./modules/contactAttempt/contactAttempt.routes";
 import followUpRoutes from "./modules/followUp/followUp.routes";
 import dashboardRoutes from "./modules/dashboard/dashboard.routes";
+import seedsRoutes from "./modules/instrutor/seeds.routes";
 import { authMiddleware } from "./shared/middlewares/auth.middleware";
 
 
@@ -17,6 +18,7 @@ import { authMiddleware } from "./shared/middlewares/auth.middleware";
 const router = Router();
 
 router.use("/auth", authRoutes);
+router.use("/seed", seedsRoutes);
 router.use(authMiddleware);
 
 router.use("/absences", absenceRoutes);
